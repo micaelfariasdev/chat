@@ -1,38 +1,106 @@
-.App {
-  text-align: center;
+/* Seu arquivo CSS (ex: src/index.css) */
+
+/* -------------------------------------- */
+/* ESTILOS GLOBAIS E DE CONTAINER */
+/* -------------------------------------- */
+
+body {
+    /* Fundo transparente para uso no OBS/Streamlabs */
+    background-color: transparent !important;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
+/* Container principal (fixed no canto inferior esquerdo) */
+.overlay-wrapper {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 350px; /* Largura para o chat */
+    padding: 10px;
+    font-family: sans-serif;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
+.chat-container {
+    display: flex;
+    flex-direction: column; /* Mensagens novas no topo */
+    gap: 8px; /* Espaço entre os blocos de mensagem */
+    /* Garante que o container use o fundo da página (transparente) */
+    background-color: transparent; 
 }
 
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
+
+/* -------------------------------------- */
+/* ESTILOS DO BLOCO DE MENSAGEM */
+/* -------------------------------------- */
+
+.chat-message-wrapper {
+    position: relative; /* Necessário para posicionar o "pop redondo" */
+    animation: fadeIn 0.5s ease-out; /* Efeito de entrada */
 }
 
-.App-link {
-  color: #61dafb;
+.chat-message {
+    /* O BLOCO PRINCIPAL: Fundo Branco, texto Preto */
+    background: white; 
+    color: black;
+    padding: 10px;
+    padding-left: 30px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); /* Sombra para destacar */
+    margin-left: 15px; /* Espaço para o "pop redondo" na esquerda */
+    word-wrap: break-word;
+    font-size: 14px;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.message-content {
+    color: black; /* Garante que o texto da mensagem seja preto */
+    font-weight: normal;
+}
+
+.user-name {
+    margin-right: 5px;
+    font-weight: bold;
+    /* A cor de destaque do Twitch será aplicada via atributo style */
+}
+
+/* -------------------------------------- */
+/* ESTILOS DO "POP REDONDO" DA PLATAFORMA */
+/* -------------------------------------- */
+
+.platform-icon-bubble {
+    /* O "Pop Redondo" em cima do bloco */
+    position: absolute;
+    top: -10px; /* Sobe um pouco acima do bloco */
+    left: 0;
+    width: 40px;
+    height: 40px;
+    background-color: rgb(255, 255, 255);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10; /* Garante que fique acima do bloco branco */
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.platform-icon-bubble img {
+    /* Ajusta o tamanho do logo para caber no círculo preto */
+    height: 20px;
+    /* Inverte a cor do logo para branco se o logo original for preto */
+    filter: grayscale(100) contrast(0) brightness(0)
+}
+
+/* -------------------------------------- */
+/* ESTILOS DE EMOTE E ANIMAÇÃO */
+/* -------------------------------------- */
+
+.emote {
+    height: 1.5em; 
+    width: auto;
+    vertical-align: middle;
+    margin: 0 3px;
+    display: inline-block;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
 }

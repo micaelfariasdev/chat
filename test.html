@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Unificado Twitch & Kick Overlay</title>
+    <style>
+        /* CONFIGURAÇÃO DE ESTILO BASE */
+        body {
+            background-color: transparent; /* FUNDAMENTAL: Transparência no OBS */
+            margin: 0;
+            padding: 10px;
+            overflow: hidden; 
+            font-family: 'Inter', sans-serif;
+            color: #E0E0E0; /* Cor de texto padrão clara */
+            
+            /* Layout: GARANTE QUE AS NOVAS MENSAGENS APAREÇAM EMBAIXO */
+            display: flex;
+            flex-direction: column-reverse; /* REVERTIDO: Mensagens novas embaixo */
+            height: 100vh; 
+            align-items: flex-start; 
+        }
+
+        /* ESTILO DA LINHA DE CHAT */
+        .chat-line {
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 12px; /* Cantos arredondados */
+            background-color: rgba(18, 18, 18, 0.85); /* Fundo escuro semi-transparente */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            opacity: 0; 
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+            width: 100%; 
+            word-wrap: break-word;
+            animation: slideIn 0.3s forwards; /* Animação de entrada */
+            font-size: 12pt;
+            line-height: 13pt;
+        }
+
+        /* EFEITO DE ANIMAÇÃO */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        img.emote {
+            height: 28px;
+            vertical-align: middle;
+            margin: 0 2px;
+        }
+
+        /* BADGE DA PLATAFORMA */
+        .platform-badge {
+            font-size: 0.75em;
+            padding: 3px 7px;
+            border-radius: 6px;
+            margin-right: 8px;
+            font-weight: bold;
+            display: inline-block;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Cores da Plataforma */
+        .platform-twitch { 
+            background-color: #9146ff; 
+            color: white;
+        }
+        .platform-kick { 
+            background-color: #53fc18; 
+            color: black;
+        }
+
+        /* Nome de Usuário */
+        .username {
+            font-weight: 800; 
+            margin-right: 5px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        /* MENSAGEM DE CARREGAMENTO */
+        #loading {
+            background-color: rgba(255, 165, 0, 0.9);
+            color: black;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        /* OPÇÕES DE CÓPIA (REMOVIDAS DO CÓDIGO HTML/JS, MANTIDO O CSS POR SEGURANÇA) */
+        .copy-options {
+            display: none; 
+            font-size: 0.8em;
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: #ddd;
+        }
+        
+        .chat-line:hover .copy-options {
+            display: none; /* Garante que não apareça */
+        }
+
+        .copy-btn {
+            margin-right: 15px;
+            cursor: pointer;
+            text-decoration: underline;
+            transition: color 0.2s;
+        }
+        
+        .copy-btn:hover {
+            color: #53fc18; 
+        }
+
+        #chat-container {
+            display: flex;
+            flex-direction: column-reverse; /* REVERTIDO: Novas mensagens embaixo */
+            width: 300px
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Container onde as mensagens serão adicionadas -->
+    <div id="chat-container">
+        <div id="loading" class="chat-line">Conectando ao seu Servidor Node.js (ws://localhost:8080)...</div>
+    </div>
+
+    <script>
+        const CHAT_CONTAINER = document.getElementById('chat-container');
+        const MAX_MESSAGES = 10; // Máximo de 10 mensagens na tela
+
+        // --- FUNÇÃO DE UTILIDADE PARA COPIAR (MANTIDA MAS NÃO USADA) ---
+        function copyText(text) {
+            // Usa navigator.clipboard.writeText para copiar
+            navigator.clipboard.writeText(text).then(() => {
+                console.log('Texto copiado para a área de transferência: ' + text);
+            }).catch(err => {
+                // Fallback para ambientes restritos (como alguns iframes)
+                console.error('Falha ao copiar:', err);
+            });
+        }
+
+        // --- CONEXÃO COM O BACKEND WEBSOCKET (Node.js) ---
+        function connectToLocalServer() {
+            // O endereço do seu servidor Node.js.
+            const ws = new WebSocket('ws://localhost:8080'); 
+            const loadingElement = document.getElementById("loading");
+
+            ws.onopen = () => {
+                if (loadingElement) loadingElement.innerHTML = "CONECTADO! Aguardando mensagens...";
+                console.log("Conectado ao Backend Node.js.");
+            };
+
+            ws.onmessage = (event) => {
+                // Remove a mensagem de loading após a primeira mensagem
+                if (loadingElement) loadingElement.style.display = 'none';
+
+                try {
+                    const data = JSON.parse(event.data);
+                    handleIncomingMessage(data);
+                } catch (e) {
+                    console.error("Erro ao analisar mensagem JSON:", e);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error("Erro no WebSocket do Frontend:", error);
+                if (loadingElement) {
+                    loadingElement.style.display = "block";
+                    loadingElement.innerHTML = "ERRO! Backend desconectado. O servidor Node.js precisa ser iniciado.";
+                }
+            };
+
+            ws.onclose = () => {
+                console.log("Conexão com o backend fechada. Tentando reconectar...");
+                if (loadingElement) {
+                    loadingElement.style.display = "block";
+                    loadingElement.innerHTML = "Conexão fechada. Tentando reconectar...";
+                }
+                setTimeout(connectToLocalServer, 3000); // Tenta reconectar a cada 3s
+            };
+        }
+
+        // --- EXIBIÇÃO DA MENSAGEM UNIFICADA ---
+        function handleIncomingMessage(data) {
+            const { platform, user, content, color } = data;
+
+            // 1. Cria o elemento da linha de chat
+            let msg = document.createElement("div");
+            msg.classList.add("chat-line");
+
+            // 2. Cria o Badge da Plataforma
+            let badge = document.createElement("span");
+            badge.classList.add("platform-badge");
+            badge.classList.add(`platform-${platform}`);
+            badge.innerText = platform.toUpperCase();
+
+            // 3. Cria o Nome de Usuário
+            let userSpan = document.createElement("span");
+            userSpan.classList.add("username");
+            userSpan.style.color = color; 
+            userSpan.innerText = user;
+
+            // 4. Cria o Conteúdo da Mensagem
+    let contentSpan = document.createElement("span");
+    
+    // --- NOVO: PROCESSAMENTO DE CONTEÚDO ---
+    let processedContent = content;
+    
+    if (platform === 'kick') {
+        // Se for Kick, verifica e substitui a sintaxe dos emotes ([emote:ID:NOME]) por tags <img>
+        processedContent = parseKickEmotes(content);
+    }
+    
+    // ATENÇÃO: Se o conteúdo já foi processado para emotes (tags HTML), usamos innerHTML.
+    contentSpan.innerHTML = processedContent; 
+    
+    // --- FIM DO PROCESSAMENTO ---
+
+    // Anexa os elementos à linha de chat
+    msg.appendChild(badge);
+    msg.appendChild(userSpan);
+    msg.append(": "); 
+    msg.appendChild(contentSpan);
+            // Adiciona ao container (prepend para o layout column-reverse funcionar de baixo para cima)
+            CHAT_CONTAINER.prepend(msg); // REVERTIDO: Usando prepend (nova mensagem aparece embaixo)
+
+            handleMessageLimit();
+        }
+function parseKickEmotes(content) {
+    // Expressão regular para encontrar [emote:ID:NOME]
+    const emoteRegex = /\[emote:(\d+):?([a-zA-Z0-9_-]+)\]/g;
+    
+    // Base URL dos emotes da Kick.
+    // Usamos 'fullsize' que é o equivalente ao 3x na maioria dos casos para boa resolução.
+    const KICK_EMOTE_BASE_URL = "https://files.kick.com/emotes/"; 
+    
+    // Substitui TODAS as ocorrências de [emote:ID:NAME] pela tag <img>
+    let parsedContent = content.replace(emoteRegex, (match, emoteId, emoteName) => {
+        // Usa o emoteId para formar a URL da imagem
+        return `<img src="${KICK_EMOTE_BASE_URL}${emoteId}/fullsize" alt="${emoteName}" class="emote">`;
+    });
+
+    return parsedContent;
+}
+        // --- LIMPEZA DE MENSAGENS ---
+        function handleMessageLimit() {
+            let messages = CHAT_CONTAINER.querySelectorAll(".chat-line");
+            while (messages.length > MAX_MESSAGES) {
+                // Remove o último filho (que é o mais antigo e está no topo do layout column-reverse)
+                CHAT_CONTAINER.removeChild(CHAT_CONTAINER.lastChild); // REVERTIDO: lastChild
+                messages = CHAT_CONTAINER.querySelectorAll(".chat-line");
+            }
+        }
+
+        // --- INÍCIO ---
+        connectToLocalServer();
+    </script>
+</body>
+</html>
